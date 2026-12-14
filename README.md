@@ -87,6 +87,8 @@ npm run typecheck
 npm test           # unit tests (vitest)
 npm run build      # out/main, out/preload, out/renderer
 npm run dist       # Windows installer in release/ (NSIS, unsigned)
+npm run refresh-unpacked  # build into release/win-unpacked without touching the exe (quit QuickAdd first)
+npm run icons      # re-render icon.ico/png from src/renderer/public/icon.svg
 ```
 
 Electron's binary is downloaded on first run (npm 11 skips install scripts); if that fails, run
