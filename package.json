@@ -10,11 +10,12 @@
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite",
     "build": "node scripts/build.mjs",
-    "dist": "node scripts/build.mjs && node scripts/make-icon.mjs && electron-builder --win nsis --publish never",
+    "dist": "node scripts/build.mjs && electron-builder --win nsis --publish never",
     "start": "electron .",
     "mock-api": "node scripts/mock-local-api.mjs --port 3457 --token dev-token",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "icons": "electron scripts/make-icons.cjs src/renderer/public/icon.svg src/renderer/public"
   },
   "dependencies": {
     "@babel/runtime": "^7.28.4",
@@ -53,6 +54,9 @@
       "!node_modules/**"
     ],
     "asar": true,
+    "asarUnpack": [
+      "out/renderer/icon.ico"
+    ],
     "win": {
       "target": [
         {
@@ -62,7 +66,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "src/renderer/public/icon.ico"
     },
     "nsis": {
       "oneClick": true,

@@ -19,7 +19,6 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC, type CreateTaskInput, type Settings, type ShowEvent } from '../preload/api';
 import { singleHttpUrl } from '../renderer/clipboard-link';
-import { drawIconBgra } from './icon';
 import { LocalApiClient } from './local-api-client';
 import { SettingsStore } from './settings';
 
@@ -28,6 +27,40 @@ const MIN_HEIGHT = 120;
 /** When the mindwtr:// link is sent after Add & Edit (ms after saving), see IPC.openTask. */
 const OPEN_TASK_SEND_TIMES_MS = [1500, 4500, 9000];
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
+const APP_ID = 'com.mindwtr.quickadd';
+
+/**
+ * The app icon, rendered from src/renderer/public/icon.svg (`npm run icons`).
+ * Packaged, it is unpacked from the asar (see asarUnpack), so the Start menu
+ * shortcut can point at it too.
+ */
+function iconPath(): string {
+  return app.isPackaged
+    ? join(`${app.getAppPath()}.unpacked`, 'out', 'renderer', 'icon.ico')
+    : join(app.getAppPath(), 'src', 'renderer', 'public', 'icon.ico');
+}
+
+/**
+ * Run from source (`npm run build`, then `npm start`) uses Electron's own exe
+ * with the app folder: Smart App Control blocks the unsigned packaged exe.
+ * Login item and Start menu entry then start electron.exe with this folder.
+ */
+const fromSource = () => !app.isPackaged;
+
+/** A Start menu entry, so QuickAdd can be started again after Quit (not in `npm run dev`). */
+function writeStartMenuShortcut(): void {
+  if (isDev || process.platform !== 'win32') return;
+  const link = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Mindwtr QuickAdd.lnk');
+  shell.writeShortcutLink(link, 'create', {
+    target: process.execPath,
+    args: fromSource() ? `"${app.getAppPath()}"` : '',
+    cwd: fromSource() ? app.getAppPath() : undefined,
+    description: 'Quick-capture window for Mindwtr',
+    icon: iconPath(),
+    iconIndex: 0,
+    appUserModelId: APP_ID,
+  });
+}
 const selfTest = process.env.QUICKADD_SELFTEST === '1';
 const keepOnBlur = selfTest || process.env.QUICKADD_KEEP_ON_BLUR === '1';
 
@@ -54,7 +87,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function start(): void {
-  app.setAppUserModelId('com.mindwtr.quickadd');
+  app.setAppUserModelId(APP_ID);
+  writeStartMenuShortcut();
   settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
   // Env overrides beat Settings; meant for testing against scripts/mock-local-api.mjs.
   const envPort = Number.parseInt(process.env.QUICKADD_API_PORT ?? '', 10);
@@ -107,7 +141,7 @@ function createWindow(): void {
     alwaysOnTop: true,
     skipTaskbar: true,
     title: 'Mindwtr QuickAdd',
-    icon: nativeImage.createFromBitmap(drawIconBgra(64), { width: 64, height: 64 }),
+    icon: iconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -181,13 +215,17 @@ function applyHotkey(accelerator: string): string | null {
 }
 
 function applyStartAtLogin(enabled: boolean): void {
-  // In dev this would register the bare electron.exe, so only packaged builds do it.
-  if (!app.isPackaged) return;
-  app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
+  // `npm run dev` needs its Vite server, which won't run at login, so not there.
+  if (isDev) return;
+  app.setLoginItemSettings(
+    fromSource()
+      ? { openAtLogin: enabled, path: process.execPath, args: [app.getAppPath(), '--hidden'] }
+      : { openAtLogin: enabled, args: ['--hidden'] },
+  );
 }
 
 function createTray(): void {
-  tray = new Tray(nativeImage.createFromBitmap(drawIconBgra(32), { width: 32, height: 32, scaleFactor: 2 }));
+  tray = new Tray(nativeImage.createFromPath(iconPath()));
   tray.setToolTip('Mindwtr QuickAdd');
   tray.on('click', () => showWindow());
   rebuildTrayMenu();
@@ -204,7 +242,7 @@ function rebuildTrayMenu(): void {
         label: 'Start at login',
         type: 'checkbox',
         checked: current.startAtLogin,
-        enabled: app.isPackaged,
+        enabled: !isDev,
         click: (item) => {
           settings.set({ startAtLogin: item.checked });
           applyStartAtLogin(item.checked);

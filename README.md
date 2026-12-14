@@ -86,8 +86,14 @@ npm run dev:web    # renderer only, in a normal browser at http://localhost:5173
 npm run typecheck
 npm test           # unit tests (vitest)
 npm run build      # out/main, out/preload, out/renderer
+npm start          # run the last build (how it runs day to day, see below)
 npm run dist       # Windows installer in release/ (NSIS, unsigned)
+npm run icons      # re-render icon.ico/png from src/renderer/public/icon.svg
 ```
+
+**Run from source.** Smart App Control blocks the unsigned packaged exe, so QuickAdd runs as
+Electron's own exe with this folder: `npm run build`, then `npm start`. Start at login and the
+Start menu entry ("Mindwtr QuickAdd", written on each start) point at that, so rebuild after pulling.
 
 Electron's binary is downloaded on first run (npm 11 skips install scripts); if that fails, run
 `node node_modules/electron/install.js`.
