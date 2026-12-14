@@ -40,12 +40,21 @@ function iconPath(): string {
     : join(app.getAppPath(), 'src', 'renderer', 'public', 'icon.ico');
 }
 
-/** A Start menu entry, so QuickAdd can be started again after Quit (packaged builds only). */
+/**
+ * Run from source (`npm run build`, then `npm start`) uses Electron's own exe
+ * with the app folder: Smart App Control blocks the unsigned packaged exe.
+ * Login item and Start menu entry then start electron.exe with this folder.
+ */
+const fromSource = () => !app.isPackaged;
+
+/** A Start menu entry, so QuickAdd can be started again after Quit (not in `npm run dev`). */
 function writeStartMenuShortcut(): void {
-  if (!app.isPackaged || process.platform !== 'win32') return;
+  if (isDev || process.platform !== 'win32') return;
   const link = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Mindwtr QuickAdd.lnk');
   shell.writeShortcutLink(link, 'create', {
     target: process.execPath,
+    args: fromSource() ? `"${app.getAppPath()}"` : '',
+    cwd: fromSource() ? app.getAppPath() : undefined,
     description: 'Quick-capture window for Mindwtr',
     icon: iconPath(),
     iconIndex: 0,
@@ -206,9 +215,13 @@ function applyHotkey(accelerator: string): string | null {
 }
 
 function applyStartAtLogin(enabled: boolean): void {
-  // In dev this would register the bare electron.exe, so only packaged builds do it.
-  if (!app.isPackaged) return;
-  app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
+  // `npm run dev` needs its Vite server, which won't run at login, so not there.
+  if (isDev) return;
+  app.setLoginItemSettings(
+    fromSource()
+      ? { openAtLogin: enabled, path: process.execPath, args: [app.getAppPath(), '--hidden'] }
+      : { openAtLogin: enabled, args: ['--hidden'] },
+  );
 }
 
 function createTray(): void {
@@ -229,7 +242,7 @@ function rebuildTrayMenu(): void {
         label: 'Start at login',
         type: 'checkbox',
         checked: current.startAtLogin,
-        enabled: app.isPackaged,
+        enabled: !isDev,
         click: (item) => {
           settings.set({ startAtLogin: item.checked });
           applyStartAtLogin(item.checked);

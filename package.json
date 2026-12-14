@@ -15,7 +15,6 @@
     "mock-api": "node scripts/mock-local-api.mjs --port 3457 --token dev-token",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "refresh-unpacked": "node scripts/build.mjs && node scripts/refresh-unpacked.mjs",
     "icons": "electron scripts/make-icons.cjs src/renderer/public/icon.svg src/renderer/public"
   },
   "dependencies": {
